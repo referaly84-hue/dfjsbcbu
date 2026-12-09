@@ -36897,18 +36897,18 @@ function normalizeTransfermarktPos(rawPos: string): { pos: string; altPositions:
   const pick = (primary: string, alts: string[] = []) => ({ pos: primary, altPositions: alts });
   if (!s) return pick("ЦП");
   if (/^(вр|gk|goalkeeper|вратарь|torwart|gardien|portiere|portero)/.test(s) || /вратар|goalkeeper|keeper|torwart/.test(s)) return pick("ВР");
-  if (/левый\s+защитник|left-back|left back|linker verteidiger|^\s*лз\s*$/.test(s)) return pick("ЛЗ");
-  if (/правый\s+защитник|right-back|right back|rechter verteidiger|^\s*пз\s*$/.test(s)) return pick("ПЗ");
-  if (/центральный\s+защитник|центр\.?\s*защитник|centre-back|center-back|centre back|innenverteidiger|^\s*цз\s*$/.test(s)) return pick("ЦЗ");
-  if (/опорный|defensive midfield|defensives mittelfeld|^\s*оп\s*$/.test(s)) return pick("ОП");
-  if (/атакующий\s+полузащитник|attacking midfield|offensives mittelfeld|^\s*ап\s*$/.test(s)) return pick("АП");
-  if (/левый\s+вингер|left winger|linksaußen|^\s*лв\s*$/.test(s)) return pick("ЛВ");
-  if (/правый\s+вингер|right winger|rechtsaußen|^\s*пв\s*$/.test(s)) return pick("ПВ");
-  if (/левый\s+полузащитник|left midfield|linkes mittelfeld|^\s*лп\s*$/.test(s)) return pick("ЛП");
-  if (/правый\s+полузащитник|right midfield|rechtes mittelfeld|^\s*пп\s*$/.test(s)) return pick("ПП");
-  if (/центральный\s+полузащитник|центр\.?\s*полузащитник|central midfield|zentrales mittelfeld|^\s*цп\s*$/.test(s)) return pick("ЦП");
-  if (/оттянутый\s+нападающий|second striker|hängende spitze/.test(s)) return pick("ЦФ", ["АП"]);
-  if (/центральный\s+нападающий|centre-forward|center-forward|mittelstürmer|нападающий|striker|forward|^\s*цф\s*$/.test(s)) return pick("ЦФ");
+  if (/лев(?:ый|\.)\s+защитник|left-back|left back|linker verteidiger|^\s*лз\s*$/.test(s)) return pick("ЛЗ");
+  if (/прав(?:ый|\.)\s+защитник|right-back|right back|rechter verteidiger|^\s*пз\s*$/.test(s)) return pick("ПЗ");
+  if (/центр(?:альный|\.)\s+защитник|centre-back|center-back|centre back|innenverteidiger|^\s*цз\s*$/.test(s)) return pick("ЦЗ");
+  if (/опорн(?:ый|\.)|defensive midfield|defensives mittelfeld|^\s*оп\s*$/.test(s)) return pick("ОП");
+  if (/атак(?:ующий|\.)\s+полузащитник|attacking midfield|offensives mittelfeld|^\s*ап\s*$/.test(s)) return pick("АП");
+  if (/лев(?:ый|\.)\s+вингер|left winger|linksaußen|^\s*лв\s*$/.test(s)) return pick("ЛВ");
+  if (/прав(?:ый|\.)\s+вингер|right winger|rechtsaußen|^\s*пв\s*$/.test(s)) return pick("ПВ");
+  if (/лев(?:ый|\.)\s+полузащитник|left midfield|linkes mittelfeld|^\s*лп\s*$/.test(s)) return pick("ЛП");
+  if (/прав(?:ый|\.)\s+полузащитник|right midfield|rechtes mittelfeld|^\s*пп\s*$/.test(s)) return pick("ПП");
+  if (/центр(?:альный|\.)\s+полузащитник|central midfield|zentrales mittelfeld|^\s*цп\s*$/.test(s)) return pick("ЦП");
+  if (/оттян(?:утый|\.)\s+нападающий|second striker|hängende spitze/.test(s)) return pick("ЦФ", ["АП"]);
+  if (/центр(?:альный|\.)\s+нападающий|centre-forward|center-forward|mittelstürmer|нападающий|striker|forward|^\s*цф\s*$/.test(s)) return pick("ЦФ");
   if (/защитник|defender|abwehr/.test(s)) return pick("ЦЗ");
   if (/полузащитник|midfield|mittelfeld/.test(s)) return pick("ЦП");
   const code = normPosCode(s);
@@ -37030,6 +37030,97 @@ const TM_BROWSER_HEADERS = {
   "Accept-Language": "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7"
 };
 
+function isTmPositionText(raw: string): boolean {
+  const s = String(raw || "").trim().toLowerCase();
+  if (!s || s.length > 42) return false;
+  return /^(вр|врт|gk|лз|цз|пз|оп|цп|ап|лп|пп|лв|пв|цф|вратарь|защитник|полузащитник|нападающий|вингер|goalkeeper|torwart|gardien|portiere|portero|(?:лев|прав|центр|атак|оттян|опорн)[^a-zа-яё]{0,3}[.\s]+(?:защитник|полузащитник|нападающий|вингер)|(?:left|right|centre|center|central|defensive|attacking|second)[-\s]+(?:back|midfield|winger|forward|striker))$/i.test(s);
+}
+
+function parseTransfermarktPastedText(raw: string): {
+  clubName: string;
+  coachName: string;
+  players: Array<{ number: number | null; name: string; pos: string; altPositions: string[]; born: string; nation: string }>;
+} {
+  const text = String(raw || "").trim();
+  if (!text) return { clubName: "", coachName: "", players: [] };
+  if (/<table[^>]*\bitems\b|hauptlink/i.test(text)) {
+    const htmlParsed = parseTransfermarktHtmlSquad(text);
+    if (htmlParsed.players.length) return htmlParsed;
+  }
+
+  const outPlayers: Array<{ number: number | null; name: string; pos: string; altPositions: string[]; born: string; nation: string }> = [];
+  const seenNames = new Set<string>();
+  const lines = text.split(/\r?\n/).map((l) => l.replace(/\u00A0/g, " ").trim()).filter(Boolean);
+
+  // 1) Табличные / CSV / TSV строки ("35\tИгорь Акинфеев\tВратарь\t08.04.1986...")
+  for (const line of lines) {
+    const cols = line.includes("\t")
+      ? line.split("\t").map((x) => x.trim()).filter(Boolean)
+      : (line.includes(";") ? line.split(";").map((x) => x.trim()).filter(Boolean) : []);
+    if (cols.length >= 3) {
+      const posColIdx = cols.findIndex((c) => isTmPositionText(c));
+      if (posColIdx >= 1) {
+        const numRaw = /^\d{1,2}$/.test(cols[0]) ? parseInt(cols[0], 10) : null;
+        const nameCand = cols[posColIdx - 1] || cols[numRaw !== null ? 1 : 0] || "";
+        const cleanName = nameCand.replace(/^#?\d{1,2}\s+/, "").trim();
+        if (cleanName.length >= 3 && !/^\d+$/.test(cleanName)) {
+          const k = norm(cleanName);
+          if (!seenNames.has(k)) {
+            seenNames.add(k);
+            const { pos, altPositions } = normalizeTransfermarktPos(cols[posColIdx]);
+            let born = "";
+            for (const c of cols.slice(posColIdx + 1)) {
+              const b = normalizeBirthDateStr(c);
+              if (b) { born = b; break; }
+            }
+            outPlayers.push({ number: numRaw, name: cleanName, pos, altPositions, born, nation: "" });
+          }
+        }
+      }
+    }
+  }
+  if (outPlayers.length >= 3) return { clubName: "", coachName: "", players: outPlayers };
+
+  // 2) Многострочный текст со страницы Transfermarkt (Ctrl+A -> Ctrl+C)
+  outPlayers.length = 0;
+  seenNames.clear();
+  for (let i = 0; i < lines.length; i++) {
+    if (!isTmPositionText(lines[i])) continue;
+    const { pos, altPositions } = normalizeTransfermarktPos(lines[i]);
+    let name = "";
+    let number: number | null = null;
+    for (let back = 1; back <= 3 && i - back >= 0; back++) {
+      const prev = lines[i - back];
+      if (!name) {
+        if (/^(?:\d{1,2}|-|—)$/.test(prev) || isTmPositionText(prev)) continue;
+        if (/\d{2}\.\d{2}\.\d{4}|млн|тыс|€|\$|transfermarkt/i.test(prev)) continue;
+        if (prev.length >= 3 && prev.length <= 60) {
+          name = prev.replace(/^#?\d{1,2}\s+/, "").trim();
+          const inlineNum = prev.match(/^#?(\d{1,2})\s+/);
+          if (inlineNum) number = parseInt(inlineNum[1], 10);
+          continue;
+        }
+      } else if (number === null && /^\d{1,2}$/.test(prev)) {
+        const nv = parseInt(prev, 10);
+        if (nv >= 1 && nv <= 99) number = nv;
+        break;
+      }
+    }
+    if (!name) continue;
+    const k = norm(name);
+    if (seenNames.has(k)) continue;
+    seenNames.add(k);
+    let born = "";
+    for (let fwd = 1; fwd <= 3 && i + fwd < lines.length; fwd++) {
+      if (isTmPositionText(lines[i + fwd])) break;
+      const b = normalizeBirthDateStr(lines[i + fwd]);
+      if (b) { born = b; break; }
+    }
+    outPlayers.push({ number, name, pos, altPositions, born, nation: "" });
+  }
+  return { clubName: "", coachName: "", players: outPlayers };
+}
+
 app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
   try {
     const b = req.body || {};
@@ -37038,8 +37129,11 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
     const hint = String(b.hint || (tObj ? [compName(tObj.comp), tObj.country, tObj.city].filter(Boolean).join(", ") : "")).trim();
     const rawUrl = String(b.url || "").trim();
 
-    if (!clubName && !rawUrl) {
-      return fail(res, "Укажите название клуба или ссылку на Transfermarkt");
+    const rawInput = String(b.rawInput || "").trim();
+    const usedManualInput = rawInput.length > 0;
+
+    if (!clubName && !rawUrl && !usedManualInput) {
+      return fail(res, "Укажите название клуба, ссылку или вставьте HTML/текст с Transfermarkt");
     }
 
     let validTmUrl: URL | null = null;
@@ -37061,41 +37155,62 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
     };
     let parsedPlayers: any[] = [];
 
-    // 1) Попытка прямого HTML-парсинга Transfermarkt
-    try {
-      let targetUrl = validTmUrl ? toTransfermarktKaderUrl(validTmUrl) : "";
-      if (!targetUrl && clubName) {
-        const searchUrl = `https://www.transfermarkt.world/schnellsuche/ergebnis/schnellsuche?query=${encodeURIComponent(clubName)}`;
-        const sr = await fetchAllowlistedBytes(searchUrl, ALLOWED_TM_HOSTS, TM_BROWSER_HEADERS, 2 * 1024 * 1024, 7000);
-        if (sr && sr.status === 200) {
-          const searchHtml = sr.buf.toString("utf8");
-          const vereinMatch = searchHtml.match(/href="(\/[^"]+\/(?:startseite|kader)\/verein\/\d+[^"]*)"/i);
-          if (vereinMatch) {
-            const candidate = validateExternalHttpsUrl(`https://www.transfermarkt.world${vereinMatch[1]}`, ALLOWED_TM_HOSTS);
-            if (candidate) targetUrl = toTransfermarktKaderUrl(candidate);
-          }
-        }
+    // 0) Ручной ввод HTML или скопированной таблицы с Transfermarkt (без запросов к внешним серверам и к ИИ)
+    if (usedManualInput) {
+      const manual = parseTransfermarktPastedText(rawInput);
+      if (manual.players.length > 0) {
+        source = "transfermarkt_html";
+        sourceNote = "Ручной импорт из вставленного HTML / текста Transfermarkt (без нейросети)";
+        if (manual.clubName && !clubInfo.name) clubInfo.name = manual.clubName;
+        if (manual.coachName) clubInfo.coachName = manual.coachName;
+        parsedPlayers = manual.players;
+      } else {
+        return fail(res, "Не удалось распознать игроков во вставленном тексте. Скопируйте таблицу состава целиком со страницы клуба на Transfermarkt (или исходный код Ctrl+U).");
       }
-      if (targetUrl) {
-        const page = await fetchAllowlistedBytes(targetUrl, ALLOWED_TM_HOSTS, TM_BROWSER_HEADERS, 3 * 1024 * 1024, 9000);
-        if (page && page.status === 200) {
-          const html = page.buf.toString("utf8");
-          const tm = parseTransfermarktHtmlSquad(html);
-          if (tm.players.length >= 5) {
-            source = "transfermarkt_html";
-            sourceNote = `Прямой разбор страницы Transfermarkt (${new URL(page.finalUrl).hostname})`;
-            if (tm.clubName && !clubInfo.name) clubInfo.name = tm.clubName;
-            if (tm.coachName) clubInfo.coachName = tm.coachName;
-            parsedPlayers = tm.players;
-          }
-        }
-      }
-    } catch {
-      // Fallback smoothly to grounded search below
     }
 
-    // Если прямой парсинг дал игроков с латинскими именами/странами — аккуратно переведём/дополним профили
-    if (parsedPlayers.length >= 5 && hasLLM()) {
+    // 1) Попытка прямого HTML-парсинга Transfermarkt
+    if (!usedManualInput) {
+      try {
+        let targetUrl = validTmUrl ? toTransfermarktKaderUrl(validTmUrl) : "";
+        if (!targetUrl && clubName) {
+          for (const tmHost of ["www.transfermarkt.world", "www.transfermarkt.ru"]) {
+            const searchUrl = `https://${tmHost}/schnellsuche/ergebnis/schnellsuche?query=${encodeURIComponent(clubName)}`;
+            const sr = await fetchAllowlistedBytes(searchUrl, ALLOWED_TM_HOSTS, TM_BROWSER_HEADERS, 2 * 1024 * 1024, 7000);
+            if (sr && sr.status === 200) {
+              const searchHtml = sr.buf.toString("utf8");
+              const vereinMatch = searchHtml.match(/href="(\/[^"]+\/(?:startseite|kader)\/verein\/\d+[^"]*)"/i);
+              if (vereinMatch) {
+                const candidate = validateExternalHttpsUrl(`https://${tmHost}${vereinMatch[1]}`, ALLOWED_TM_HOSTS);
+                if (candidate) {
+                  targetUrl = toTransfermarktKaderUrl(candidate);
+                  break;
+                }
+              }
+            }
+          }
+        }
+        if (targetUrl) {
+          const page = await fetchAllowlistedBytes(targetUrl, ALLOWED_TM_HOSTS, TM_BROWSER_HEADERS, 3 * 1024 * 1024, 9000);
+          if (page && page.status === 200) {
+            const html = page.buf.toString("utf8");
+            const tm = parseTransfermarktHtmlSquad(html);
+            if (tm.players.length >= 5) {
+              source = "transfermarkt_html";
+              sourceNote = `Прямой разбор страницы Transfermarkt (${new URL(page.finalUrl).hostname})`;
+              if (tm.clubName && !clubInfo.name) clubInfo.name = tm.clubName;
+              if (tm.coachName) clubInfo.coachName = tm.coachName;
+              parsedPlayers = tm.players;
+            }
+          }
+        }
+      } catch {
+        // Fallback smoothly to grounded search below
+      }
+    }
+
+    // Если прямой парсинг дал игроков с латинскими именами/странами — аккуратно переведём/дополним профили (только если не ручной режим без ИИ)
+    if (!usedManualInput && parsedPlayers.length >= 5 && hasLLM()) {
       const hasLatinNames = parsedPlayers.some((p) => /[a-zA-Z]{3,}/.test(String(p.name || "")));
       if (hasLatinNames) {
         try {
@@ -37123,9 +37238,9 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
     }
 
     // 2) Автоматический поиск с Google Search Grounding (Gemini), если прямой доступ к Transfermarkt заблокирован или URL не дал таблицу
-    if (parsedPlayers.length < 5) {
+    if (!usedManualInput && parsedPlayers.length < 5) {
       if (!hasLLM()) {
-        return fail(res, "Сайт Transfermarkt ограничил прямой запрос, а ключ нейросети для поиска не настроен");
+        return fail(res, "Transfermarkt ограничил прямой запрос, а ключ нейросети не настроен. Вставьте HTML или скопированную таблицу с сайта вручную в окне импорта.");
       }
       const tmSys = `Ты — футбольный скаут-аналитик и парсер актуальных составов с Transfermarkt.
 Используй Google Поиск, найди актуальную заявку футбольного клуба на Transfermarkt (transfermarkt.world / transfermarkt.ru / transfermarkt.com / официальная заявка) и верни строго валидный JSON без markdown.
@@ -37158,12 +37273,21 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
   ]
 }`;
       const tmUser = `Найди актуальный полный состав (основа + ближайший резерв с Transfermarkt, обычно 20–34 игрока) для клуба: «${clubName || clubInfo.name}».${hint ? `\nДополнительные данные / лига / страна: ${hint}.` : ""}${rawUrl ? `\nОриентир ссылки Transfermarkt: ${rawUrl}` : ""}\nУкажи точные игровые номера, даты рождения, гражданство и реальные позиции.`;
-      const aiRes = await llmJSON(tmSys, tmUser, {
-        task: "tm_squad_parse",
-        temp: 0.2,
-        max: 16000,
-        grounded: provList()[0]?.n === "gemini"
-      });
+      let aiRes: any = null;
+      try {
+        aiRes = await llmJSON(tmSys, tmUser, {
+          task: "tm_squad_parse",
+          temp: 0.2,
+          max: 16000,
+          grounded: provList()[0]?.n === "gemini"
+        });
+      } catch (aiErr: any) {
+        const msg = String(aiErr?.message || aiErr || "");
+        if (/quota|rate limit|429|resource_exhausted/i.test(msg)) {
+          return fail(res, "Transfermarkt заблокировал прямой запрос сервера, а квота Gemini исчерпана. Быстрый обход: откройте состав клуба на transfermarkt.world в браузере, скопируйте таблицу (Ctrl+A → Ctrl+C) или код страницы (Ctrl+U) и вставьте в блок «Вставить HTML / текст» ниже — он работает без ИИ.");
+        }
+        throw aiErr;
+      }
       if (!aiRes || aiRes.found === false || !Array.isArray(aiRes.players) || !aiRes.players.length) {
         return fail(res, aiRes?.reason || `Не удалось найти актуальный состав клуба «${clubName}»`);
       }
@@ -37244,6 +37368,73 @@ app.post("/api/admin/transfermarkt/apply", admin, (req, res) => {
     const incomingPlayers = Array.isArray(b.players) ? b.players.slice(0, 65) : [];
     if (!incomingPlayers.length) return fail(res, "Список игроков для импорта пуст");
 
+    const isFreeAgents = !!b.freeAgents || String(b.teamId || "").trim() === "__free__";
+    if (isFreeAgents) {
+      let added = 0;
+      let updated = 0;
+      let moved = 0;
+      for (const item of incomingPlayers) {
+        const name = String(item?.name || "").trim();
+        if (!name) continue;
+        const normP = normalizeTransfermarktPos(String(item?.pos || ""));
+        const altPos = normalizeAltPositions(item?.altPositions, normP.pos);
+        const numVal = Number(item?.number ?? item?.num);
+        const number = Number.isFinite(numVal) && numVal > 0 && numVal <= 99 ? Math.round(numVal) : null;
+        const born = normalizeBirthDateStr(String(item?.born || ""));
+        const nation = String(item?.nation || "Россия").trim();
+
+        let p = (db.players || []).find((pl: any) => !pl.foreignNational && norm(pl.name) === norm(name)) || null;
+        if (p) {
+          if (p.teamId) {
+            removePlayerFromClubUsage(p.teamId, p.id);
+            moved++;
+          } else {
+            updated++;
+          }
+          p.teamId = null;
+          p.pos = normP.pos;
+          if (altPos.length) p.altPositions = altPos;
+          if (born) p.born = born;
+          if (nation) p.nation = nation;
+          if (number !== null) { p.number = number; p.num = number; }
+          if (item?.style) p.style = String(item.style).trim();
+          if (item?.character) p.character = String(item.character).trim();
+          if (item?.stats2y) p.stats2y = String(item.stats2y).trim();
+          if (item?.form) p.form = String(item.form).trim();
+          p.verified = true;
+          delete p.abroadClub;
+          delete p.abroadCountry;
+          delete p.foreignNational;
+          p.updatedAt = new Date().toISOString();
+        } else {
+          p = cardFrom({
+            name,
+            pos: normP.pos,
+            altPositions: altPos,
+            born,
+            nation,
+            realClub: "Свободный агент",
+            style: String(item?.style || "").trim(),
+            character: String(item?.character || "").trim(),
+            stats2y: String(item?.stats2y || "").trim(),
+            form: String(item?.form || "").trim(),
+            __llm: 1
+          }, { teamId: null, name, pos: normP.pos, nation, altPositions: altPos });
+          if (number !== null) { p.number = number; p.num = number; }
+          db.players.push(p);
+          added++;
+        }
+      }
+      syncPlayerAges();
+      invalidateAgg();
+      save();
+      return res.json({
+        ok: 1,
+        freeAgents: true,
+        stats: { added, updated, moved, removed: 0, registered: 0 }
+      });
+    }
+
     let targetTeam = b.teamId ? team(String(b.teamId).trim()) : null;
     const rawClubName = String(b.clubName || "").trim();
     if (!targetTeam && rawClubName && !b.forceCreate) {
@@ -37252,23 +37443,25 @@ app.post("/api/admin/transfermarkt/apply", admin, (req, res) => {
 
     let createdTeam = false;
     if (!targetTeam) {
-      if (!rawClubName) return fail(res, "Выберите существующий клуб или укажите название нового клуба");
+      if (!rawClubName) return fail(res, "Выберите существующий клуб / сборную или укажите название");
       const reqComp = String(b.comp || "").trim();
       const country = String(b.country || "").trim();
       const comp = (reqComp && db.comps.some((c: any) => c.id === reqComp))
         ? reqComp
-        : (country && norm(country) !== "россия" ? "europe" : "europe");
+        : "europe";
+      const isNewNational = comp === "national" || comp === "national_u21";
       targetTeam = {
         id: uid(),
         code: "",
         name: rawClubName,
         comp,
-        country: country || (comp === "europe" ? "Европа" : "Россия"),
+        country: country || (isNewNational ? rawClubName : (comp === "europe" ? "Европа" : "Россия")),
         city: String(b.city || "").trim(),
-        stadium: String(b.stadium || "").trim(),
+        stadium: String(b.stadium || "").trim() || (isNewNational ? `Национальный стадион (${country || rawClubName})` : ""),
         logo: getTeamLogo(rawClubName, null, comp),
-        budget: comp === "europe" ? 1e7 : 5e5,
-        hasOwner: false
+        budget: comp === "europe" ? 1e7 : (isNewNational ? 0 : 5e5),
+        hasOwner: false,
+        ...(isNewNational ? { national: "foreign", nationalForeign: true } : {})
       };
       db.teams.push(targetTeam);
       createdTeam = true;
@@ -37281,6 +37474,8 @@ app.post("/api/admin/transfermarkt/apply", admin, (req, res) => {
     const replace = !!b.replace;
     const register = b.register !== false;
     const applyCoach = !!b.applyCoach && !!String(b.coachName || "").trim();
+    const rusNtType = ntTypeOfTid(targetTeam.id);
+    const isForeignNt = !!targetTeam.nationalForeign || targetTeam.national === "foreign" || targetTeam.comp === "national" || targetTeam.comp === "national_u21";
 
     let added = 0;
     let updated = 0;
@@ -37290,71 +37485,132 @@ app.post("/api/admin/transfermarkt/apply", admin, (req, res) => {
 
     const importedPlayerIds = new Set<string>();
 
-    for (const item of incomingPlayers) {
-      const name = String(item?.name || "").trim();
-      if (!name) continue;
-      const normP = normalizeTransfermarktPos(String(item?.pos || ""));
-      const altPos = normalizeAltPositions(item?.altPositions, normP.pos);
-      const numVal = Number(item?.number ?? item?.num);
-      const number = Number.isFinite(numVal) && numVal > 0 && numVal <= 99 ? Math.round(numVal) : null;
-      const born = normalizeBirthDateStr(String(item?.born || ""));
-      const nation = String(item?.nation || targetTeam.country || "Россия").trim();
-
-      let p = findPlayerByName(name);
-      if (p) {
-        if (p.teamId && p.teamId !== targetTeam.id) {
-          removePlayerFromClubUsage(p.teamId, p.id);
-          moved++;
-        } else {
-          updated++;
-        }
-        p.teamId = targetTeam.id;
-        p.pos = normP.pos;
-        if (altPos.length) p.altPositions = altPos;
-        if (born) p.born = born;
-        if (nation) p.nation = nation;
-        if (number !== null) { p.number = number; p.num = number; }
-        if (item?.style) p.style = String(item.style).trim();
-        if (item?.character) p.character = String(item.character).trim();
-        if (item?.stats2y) p.stats2y = String(item.stats2y).trim();
-        if (item?.form) p.form = String(item.form).trim();
-        p.verified = true;
-        delete p.abroadClub;
-        delete p.abroadCountry;
-        delete p.formerClub;
-        delete p.releasedAt;
-        p.updatedAt = new Date().toISOString();
-      } else {
-        p = cardFrom({
-          name,
-          pos: normP.pos,
-          altPositions: altPos,
-          born,
-          nation,
-          realClub: targetTeam.name,
-          style: String(item?.style || "").trim(),
-          character: String(item?.character || "").trim(),
-          stats2y: String(item?.stats2y || "").trim(),
-          form: String(item?.form || "").trim(),
-          __llm: 1
-        }, { teamId: targetTeam.id, name, pos: normP.pos, nation, altPositions: altPos });
-        if (number !== null) { p.number = number; p.num = number; }
-        db.players.push(p);
-        added++;
+    if (rusNtType) {
+      db.nationalTeam ||= { main: { calledIds: [] }, u21: { calledIds: [] } };
+      db.nationalTeam[rusNtType] ||= { calledIds: [] };
+      const calledSet = new Set<string>(replace ? [] : (Array.isArray(db.nationalTeam[rusNtType].calledIds) ? db.nationalTeam[rusNtType].calledIds : []));
+      if (replace) {
+        removed = Math.max(0, (Array.isArray(db.nationalTeam[rusNtType].calledIds) ? db.nationalTeam[rusNtType].calledIds.length : 0));
       }
+      for (const item of incomingPlayers) {
+        const name = String(item?.name || "").trim();
+        if (!name) continue;
+        const normP = normalizeTransfermarktPos(String(item?.pos || ""));
+        const altPos = normalizeAltPositions(item?.altPositions, normP.pos);
+        const numVal = Number(item?.number ?? item?.num);
+        const number = Number.isFinite(numVal) && numVal > 0 && numVal <= 99 ? Math.round(numVal) : null;
+        const born = normalizeBirthDateStr(String(item?.born || ""));
+        const nation = String(item?.nation || "Россия").trim();
 
-      importedPlayerIds.add(p.id);
-      if (register && tryAutoRegisterPlayer(targetTeam.id, p, true)) {
+        let p = (db.players || []).find((pl: any) => !pl.foreignNational && norm(pl.name) === norm(name)) || null;
+        if (p) {
+          if (born && !p.born) p.born = born;
+          if (nation && !p.nation) p.nation = nation;
+          updated++;
+        } else {
+          p = cardFrom({
+            name,
+            pos: normP.pos,
+            altPositions: altPos,
+            born,
+            nation,
+            realClub: "Свободный агент",
+            style: String(item?.style || "").trim(),
+            character: String(item?.character || "").trim(),
+            stats2y: String(item?.stats2y || "").trim(),
+            form: String(item?.form || "").trim(),
+            __llm: 1
+          }, { teamId: null, name, pos: normP.pos, nation, altPositions: altPos });
+          if (number !== null) { p.number = number; p.num = number; }
+          db.players.push(p);
+          added++;
+        }
+        calledSet.add(p.id);
+        importedPlayerIds.add(p.id);
         registered++;
       }
-    }
+      db.nationalTeam[rusNtType].calledIds = [...calledSet];
+      db.squads[targetTeam.id] = [...calledSet];
+      if (replace) removed = Math.max(0, removed - calledSet.size);
+    } else {
+      for (const item of incomingPlayers) {
+        const name = String(item?.name || "").trim();
+        if (!name) continue;
+        const normP = normalizeTransfermarktPos(String(item?.pos || ""));
+        const altPos = normalizeAltPositions(item?.altPositions, normP.pos);
+        const numVal = Number(item?.number ?? item?.num);
+        const number = Number.isFinite(numVal) && numVal > 0 && numVal <= 99 ? Math.round(numVal) : null;
+        const born = normalizeBirthDateStr(String(item?.born || ""));
+        const nation = String(item?.nation || targetTeam.country || "Россия").trim();
 
-    if (replace) {
-      for (const pl of db.players || []) {
-        if (pl.teamId === targetTeam.id && !importedPlayerIds.has(pl.id)) {
-          removePlayerFromClubUsage(targetTeam.id, pl.id);
-          pl.teamId = null;
-          removed++;
+        let p = isForeignNt
+          ? ((db.players || []).find((pl: any) => pl.teamId === targetTeam.id && norm(pl.name) === norm(name)) || null)
+          : findPlayerByName(name);
+        if (p) {
+          if (p.teamId && p.teamId !== targetTeam.id) {
+            removePlayerFromClubUsage(p.teamId, p.id);
+            moved++;
+          } else {
+            updated++;
+          }
+          p.teamId = targetTeam.id;
+          p.pos = normP.pos;
+          if (altPos.length) p.altPositions = altPos;
+          if (born) p.born = born;
+          if (nation) p.nation = nation;
+          if (number !== null) { p.number = number; p.num = number; }
+          if (item?.style) p.style = String(item.style).trim();
+          if (item?.character) p.character = String(item.character).trim();
+          if (item?.stats2y) p.stats2y = String(item.stats2y).trim();
+          if (item?.form) p.form = String(item.form).trim();
+          if (isForeignNt) {
+            p.foreignNational = true;
+            p.playedForOtherNationalTeam = true;
+            p.otherNationalTeam = targetTeam.country || targetTeam.name;
+          }
+          p.verified = true;
+          delete p.abroadClub;
+          delete p.abroadCountry;
+          delete p.formerClub;
+          delete p.releasedAt;
+          p.updatedAt = new Date().toISOString();
+        } else {
+          p = cardFrom({
+            name,
+            pos: normP.pos,
+            altPositions: altPos,
+            born,
+            nation,
+            realClub: targetTeam.name,
+            style: String(item?.style || "").trim(),
+            character: String(item?.character || "").trim(),
+            stats2y: String(item?.stats2y || "").trim(),
+            form: String(item?.form || "").trim(),
+            __llm: 1
+          }, { teamId: targetTeam.id, name, pos: normP.pos, nation, altPositions: altPos });
+          if (number !== null) { p.number = number; p.num = number; }
+          if (isForeignNt) {
+            p.foreignNational = true;
+            p.playedForOtherNationalTeam = true;
+            p.otherNationalTeam = targetTeam.country || targetTeam.name;
+          }
+          db.players.push(p);
+          added++;
+        }
+
+        importedPlayerIds.add(p.id);
+        if (register && tryAutoRegisterPlayer(targetTeam.id, p, true)) {
+          registered++;
+        }
+      }
+
+      if (replace) {
+        for (const pl of db.players || []) {
+          if (pl.teamId === targetTeam.id && !importedPlayerIds.has(pl.id)) {
+            removePlayerFromClubUsage(targetTeam.id, pl.id);
+            pl.teamId = null;
+            removed++;
+          }
         }
       }
     }

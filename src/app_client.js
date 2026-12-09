@@ -17556,7 +17556,9 @@ async function pgAdmin(app) {
     });
 
     const openTransfermarktModal = (prefillTeam = null) => {
-      const compChoices = (S.st?.comps || []).filter(c => c.type === 'league' || c.type === 'abroad');
+      const compChoices = (S.st?.comps || []).filter(c => c.type === 'league' || c.type === 'abroad' || c.type === 'national');
+      const clubTeams = T.filter(x => !x.national && !x.nationalForeign);
+      const natTeams = T.filter(x => x.national || x.nationalForeign);
       let parsedData = null;
       let checkedSet = new Set();
 
@@ -17565,25 +17567,27 @@ async function pgAdmin(app) {
           <h3 style="margin:0">🌐 Парсер состава с Transfermarkt</h3>
           <button type="button" class="btn alt sm" id="tm_close">✕ Закрыть</button>
         </div>
-        <p class="small muted" style="margin:0 0 10px">Введите название клуба (и при желании лигу, страну или ссылку Transfermarkt) — система подтянет актуальную заявку, номера, позиции, даты рождения и гражданство для проверки перед импортом.</p>
+        <p class="small muted" style="margin:0 0 10px">Введите название клуба/сборной (или выберите <b>Свободные агенты</b>) и ссылку или вставьте таблицу/HTML — система подтянет заявки, номера, позиции, даты рождения и гражданство.</p>
 
         <div class="row" style="gap:8px;flex-wrap:wrap">
           <div style="flex:1.4;min-width:210px">
-            <label>Название клуба</label>
-            <input id="tm_club" value="${e(prefillTeam?.name || '')}" placeholder="Например: Зенит, ЦСКА, Реал Мадрид, Арсенал">
+            <label>Название клуба / сборной</label>
+            <input id="tm_club" value="${e(prefillTeam?.name || '')}" placeholder="Например: Зенит, Сборная Испании, Свободные агенты">
           </div>
           <div style="flex:1.2;min-width:200px">
             <label>Куда загрузить</label>
             <select id="tm_target">
-              <option value="__new__" ${!prefillTeam ? 'selected' : ''}>➕ Создать новый клуб (или найти по названию)</option>
-              ${T.map(x => `<option value="${e(x.id)}" ${prefillTeam?.id === x.id ? 'selected' : ''}>${e(x.name)} (${x.comp === 'europe' ? 'Европа' : e(compName(x.comp))})</option>`).join('')}
+              <option value="__new__" ${!prefillTeam ? 'selected' : ''}>➕ Создать новый клуб или сборную</option>
+              <option value="__free__">🆓 Свободные агенты (без клуба)</option>
+              ${clubTeams.length ? `<optgroup label="Клубы">${clubTeams.map(x => `<option value="${e(x.id)}" ${prefillTeam?.id === x.id ? 'selected' : ''}>${e(x.name)} (${x.comp === 'europe' ? 'Европа' : e(compName(x.comp))})</option>`).join('')}</optgroup>` : ''}
+              ${natTeams.length ? `<optgroup label="Сборные">${natTeams.map(x => `<option value="${e(x.id)}" ${prefillTeam?.id === x.id ? 'selected' : ''}>🏳️ ${e(x.name)}</option>`).join('')}</optgroup>` : ''}
             </select>
           </div>
           <div id="tm_comp_wrap" style="flex:1;min-width:170px;display:${prefillTeam ? 'none' : 'block'}">
-            <label>Лига нового клуба</label>
+            <label>Категория / лига</label>
             <select id="tm_comp">
-              <option value="europe" selected>🌍 Европа / свой</option>
-              ${compChoices.filter(c => c.id !== 'europe').map(c => `<option value="${e(c.id)}">${e(c.name)}</option>`).join('')}
+              <option value="europe" selected>🌍 Европа / свой клуб</option>
+              ${compChoices.filter(c => c.id !== 'europe').map(c => `<option value="${e(c.id)}">${c.type === 'national' ? '🏳️ ' : ''}${e(c.name)}</option>`).join('')}
             </select>
           </div>
         </div>
@@ -17599,6 +17603,12 @@ async function pgAdmin(app) {
           </div>
         </div>
 
+        <details id="tm_raw_details" style="margin:8px 0;padding:8px 10px;border:1px dashed var(--line);border-radius:8px;background:#f8fafc">
+          <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--deep)">📋 Обойти лимит ИИ / блокировку: вставить HTML или текст таблицы с Transfermarkt (без нейросети)</summary>
+          <div class="small muted" style="margin:6px 0">Откройте страницу состава клуба на <b>transfermarkt.world</b> или <b>transfermarkt.ru</b> в своём браузере, выделите таблицу (или нажмите <code>Ctrl+A → Ctrl+C</code> / <code>Ctrl+U</code> для HTML) и вставьте ниже — разберём состав мгновенно без ИИ.</div>
+          <textarea id="tm_raw_input" rows="4" placeholder="Вставьте сюда скопированный текст таблицы или HTML страницы Transfermarkt..." style="font-size:12px"></textarea>
+        </details>
+
         <div class="row" style="gap:8px;margin:10px 0">
           <button type="button" class="btn" id="tm_parse_btn" style="background:#0f766e;color:#fff">🔍 Загрузить состав с Transfermarkt</button>
           <span id="tm_status" class="small muted"></span>
@@ -17607,9 +17617,9 @@ async function pgAdmin(app) {
         <div id="tm_preview" style="display:none;margin-top:10px;border-top:1px solid var(--line);padding-top:10px">
           <div id="tm_club_meta" class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px"></div>
           <div class="row sp" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
-            <div class="row" style="gap:10px;flex-wrap:wrap">
+            <div id="tm_club_opts_wrap" class="row" style="gap:10px;flex-wrap:wrap">
               <label class="small" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;margin:0"><input type="checkbox" id="tm_reg" checked style="width:auto"> Включить в заявку</label>
-              <label class="small" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;margin:0"><input type="checkbox" id="tm_replace" style="width:auto"> Убрать отсутствующих из клуба</label>
+              <label class="small" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;margin:0" title="Текущие игроки этого клуба, которых нет в списке импорта, будут переведены в свободные агенты"><input type="checkbox" id="tm_replace" style="width:auto"> Убрать отсутствующих из клуба</label>
               <label class="small" id="tm_coach_wrap" style="display:none;align-items:center;gap:5px;cursor:pointer;margin:0"><input type="checkbox" id="tm_coach_chk" checked style="width:auto"> <span id="tm_coach_lbl"></span></label>
             </div>
             <div class="row" style="gap:6px">
@@ -17627,15 +17637,23 @@ async function pgAdmin(app) {
         m.querySelector('#tm_close').onclick = () => m.remove();
         const targetSel = m.querySelector('#tm_target');
         const compWrap = m.querySelector('#tm_comp_wrap');
+        const clubOptsWrap = m.querySelector('#tm_club_opts_wrap');
         const clubInp = m.querySelector('#tm_club');
-        targetSel.onchange = () => {
-          const isNew = targetSel.value === '__new__';
-          compWrap.style.display = isNew ? 'block' : 'none';
-          if (!isNew) {
-            const tm = T.find(x => x.id === targetSel.value);
+        const syncTargetUi = () => {
+          const v = targetSel.value;
+          compWrap.style.display = v === '__new__' ? 'block' : 'none';
+          if (clubOptsWrap) clubOptsWrap.style.display = v === '__free__' ? 'none' : 'flex';
+          if (v === '__free__' && !clubInp.value.trim()) {
+            clubInp.placeholder = 'Необязательно (импорт в свободные агенты)';
+          } else {
+            clubInp.placeholder = 'Например: Зенит, Сборная Испании, Свободные агенты';
+          }
+          if (v !== '__new__' && v !== '__free__') {
+            const tm = T.find(x => x.id === v);
             if (tm && !clubInp.value.trim()) clubInp.value = tm.name;
           }
         };
+        targetSel.onchange = syncTargetUi;
 
         const updateCount = () => {
           const cntLbl = m.querySelector('#tm_cnt_lbl');
@@ -17713,29 +17731,31 @@ async function pgAdmin(app) {
           const clubName = clubInp.value.trim();
           const urlVal = m.querySelector('#tm_url').value.trim();
           const hintVal = m.querySelector('#tm_hint').value.trim();
-          if (!clubName && !urlVal && tidVal === '__new__') {
-            return toast('Введите название клуба или ссылку Transfermarkt', true);
+          const rawInput = (m.querySelector('#tm_raw_input')?.value || '').trim();
+          if (!clubName && !urlVal && !rawInput) {
+            return toast('Введите название клуба/сборной, ссылку или вставьте данные Transfermarkt', true);
           }
           btn.disabled = true;
-          btn.textContent = '⏳ Ищу состав…';
-          status.textContent = 'Обращаюсь к Transfermarkt и проверяю заявку…';
+          btn.textContent = rawInput ? '⚡ Разбираю…' : '⏳ Ищу состав…';
+          status.textContent = rawInput ? 'Разбираю вставленные данные без ИИ…' : 'Обращаюсь к Transfermarkt и проверяю заявку…';
           try {
             const r = await api('/admin/transfermarkt/parse', {
-              teamId: tidVal !== '__new__' ? tidVal : undefined,
-              clubName,
+              teamId: (tidVal !== '__new__' && tidVal !== '__free__') ? tidVal : undefined,
+              clubName: clubName || (tidVal === '__free__' ? 'Свободные агенты' : ''),
               hint: hintVal,
-              url: urlVal
+              url: urlVal,
+              rawInput
             });
             parsedData = r;
             checkedSet = new Set((r.players || []).map((_, i) => i));
             const ci = r.clubInfo || {};
-            if (ci.name && !clubInp.value.trim()) clubInp.value = ci.name;
+            if (ci.name && !clubInp.value.trim() && tidVal !== '__free__') clubInp.value = ci.name;
             const metaBox = m.querySelector('#tm_club_meta');
-            metaBox.innerHTML = `<div style="flex:1;min-width:220px"><b>${e(ci.name || clubName)}</b> <span class="tag sm" style="background:#ecfdf5;color:#065f46">${e(r.source === 'transfermarkt_html' ? 'HTML Transfermarkt' : 'Поиск Transfermarkt')}</span><div class="small muted">${e(r.sourceNote || '')}</div></div>
+            metaBox.innerHTML = `<div style="flex:1;min-width:220px"><b>${e(tidVal === '__free__' ? '🆓 Свободные агенты (без клуба)' : (ci.name || clubName))}</b> <span class="tag sm" style="background:#ecfdf5;color:#065f46">${e(r.source === 'transfermarkt_html' ? 'HTML Transfermarkt' : 'Поиск Transfermarkt')}</span><div class="small muted">${e(r.sourceNote || '')}</div></div>
               <div class="small muted">${[ci.country ? '🌍 ' + ci.country : '', ci.city ? '🏙️ ' + ci.city : '', ci.stadium ? '🏟️ ' + ci.stadium : ''].filter(Boolean).map(e).join(' · ')}</div>`;
             const coachWrap = m.querySelector('#tm_coach_wrap');
             const coachLbl = m.querySelector('#tm_coach_lbl');
-            if (ci.coachName) {
+            if (ci.coachName && tidVal !== '__free__') {
               coachWrap.style.display = 'inline-flex';
               coachLbl.textContent = `Гл. тренер: ${ci.coachName}`;
             } else {
@@ -17746,7 +17766,12 @@ async function pgAdmin(app) {
             status.textContent = `Найдено игроков: ${(r.players || []).length}`;
           } catch (err) {
             status.textContent = '';
-            toast(err?.message || 'Не удалось загрузить состав', true);
+            const msg = err?.message || 'Не удалось загрузить состав';
+            if (/квот|quota|вставьте/i.test(msg)) {
+              const det = m.querySelector('#tm_raw_details');
+              if (det) det.open = true;
+            }
+            toast(msg, true);
           } finally {
             btn.disabled = false;
             btn.textContent = '🔍 Загрузить состав с Transfermarkt';
@@ -17758,24 +17783,29 @@ async function pgAdmin(app) {
           const selected = (parsedData.players || []).filter((_, i) => checkedSet.has(i));
           if (!selected.length) return toast('Выберите хотя бы одного игрока', true);
           const tidVal = targetSel.value;
+          const isFree = tidVal === '__free__';
           const ci = parsedData.clubInfo || {};
           const btn = m.querySelector('#tm_apply_btn');
           btn.disabled = true;
           const r = await act(() => api('/admin/transfermarkt/apply', {
-            teamId: tidVal !== '__new__' ? tidVal : undefined,
+            freeAgents: isFree,
+            teamId: (!isFree && tidVal !== '__new__') ? tidVal : undefined,
             forceCreate: tidVal === '__new__',
             clubName: clubInp.value.trim() || ci.name,
             comp: m.querySelector('#tm_comp')?.value || 'europe',
             country: ci.country || '',
             city: ci.city || '',
             stadium: ci.stadium || '',
-            coachName: m.querySelector('#tm_coach_chk')?.checked ? (ci.coachName || '') : '',
-            applyCoach: !!m.querySelector('#tm_coach_chk')?.checked && !!ci.coachName,
-            register: !!m.querySelector('#tm_reg')?.checked,
-            replace: !!m.querySelector('#tm_replace')?.checked,
+            coachName: (!isFree && m.querySelector('#tm_coach_chk')?.checked) ? (ci.coachName || '') : '',
+            applyCoach: !isFree && !!m.querySelector('#tm_coach_chk')?.checked && !!ci.coachName,
+            register: !isFree && !!m.querySelector('#tm_reg')?.checked,
+            replace: !isFree && !!m.querySelector('#tm_replace')?.checked,
             players: selected
           }), res => {
             const st = res.stats || {};
+            if (res.freeAgents) {
+              return `Свободные агенты: добавлено ${st.added || 0}, обновлено ${st.updated || 0}, освобождено из клубов ${st.moved || 0}`;
+            }
             return `«${res.team?.name}»: новых ${st.added || 0}, обн. ${st.updated || 0}, переведено ${st.moved || 0}${st.registered ? `, в заявке +${st.registered}` : ''}`;
           });
           if (r) {

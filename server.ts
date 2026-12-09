@@ -10438,6 +10438,7 @@ function seed() {
       techDefeat: true,
       techDefeatComps: ["rpl", "supercup", "cup_rpl", "cup_regions", "playoff", "fnl", "2la_gold", "2la_silver", "2lb_1", "2lb_2", "2lb_3", "2lb_4", "media", "media_div2", "media_cup"],
       squadMax: 28,
+      campsTabEnabled: false,
       grounding: false,
       tgToken: "",
       tgChat: "",
@@ -28439,6 +28440,7 @@ app.get("/api/state", (req, res) => {
     realStartDate: db.settings.realStartDate || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10),
     timeMode: db.settings.timeMode || "game",
     auto: !!db.settings.auto,
+    campsTabEnabled: !!db.settings?.campsTabEnabled,
     legionLimit: getRplLegionLimit(S()),
     transferWindow: getTransferWindowState(),
     comps: [...baseComps, ...trnComps],
@@ -32816,6 +32818,7 @@ app.get("/api/club", needClub, async (req, res) => {
     sponsors: buildSponsorSummary(getAdsCtx(), req.tid),
     ownerProfile: ensureOwnerProfile(getAdsCtx(), "club:" + req.tid),
     awayLogistics: getClubAwayFixturesSummary(getLogisticsCtx(), req.tid),
+    campsTabEnabled: !!db.settings?.campsTabEnabled,
     campsSummary: getClubCampsSummary(getCampsCtx(), req.tid),
     finesSummary: getClubFinesSummary(getFinesCtx(), req.tid),
     matchBonuses: getClubMatchBonusesSummary(getBonusesCtx(), req.tid),
@@ -35023,7 +35026,8 @@ app.get("/api/admin/overview", admin, async (req, res) => {
       flyeroPassedUsersCount: db.flyeroPasses ? Object.keys(db.flyeroPasses).length : 0,
       hasMgramApiKey: !!resolveMgramApiKey(),
       mgramKeyMasked: maskSecretKey(resolveMgramApiKey()),
-      mgramEnabled: db.settings.mgramEnabled !== false
+      mgramEnabled: db.settings.mgramEnabled !== false,
+      campsTabEnabled: !!db.settings?.campsTabEnabled
     },
     telegramStatus: tgLastStatus,
     keys: {
@@ -35987,6 +35991,7 @@ app.post("/api/admin/settings", admin, async (req, res) => {
   if (b.aiLeadSec !== void 0 && +b.aiLeadSec >= 0) s.aiLeadSec = Math.min(900, +b.aiLeadSec);
   if (b.chunks !== void 0) s.chunks = 2;
   if (b.auto !== void 0) s.auto = !!b.auto;
+  if (b.campsTabEnabled !== void 0) s.campsTabEnabled = !!b.campsTabEnabled;
   if (b.techDefeat !== void 0) s.techDefeat = !!b.techDefeat;
   if (Array.isArray(b.techDefeatComps)) {
     s.techDefeatComps = [...new Set(b.techDefeatComps.map((x) => String(x || "").trim()).filter((x) => x && x !== FRIENDLY_COMP && x !== "europe" && x !== "national" && x !== "national_u21"))];
@@ -36102,7 +36107,8 @@ app.post("/api/admin/settings", admin, async (req, res) => {
     requireFlyeroOutsideTg: !!db.settings.requireFlyeroOutsideTg,
     hasMgramApiKey: !!resolveMgramApiKey(),
     mgramKeyMasked: maskSecretKey(resolveMgramApiKey()),
-    mgramEnabled: db.settings.mgramEnabled !== false
+    mgramEnabled: db.settings.mgramEnabled !== false,
+    campsTabEnabled: !!db.settings.campsTabEnabled
   });
 });
 app.post("/api/admin/database/reconnect", admin, async (req, res) => {

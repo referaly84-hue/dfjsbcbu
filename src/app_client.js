@@ -3132,8 +3132,10 @@ function drawChrome() {
   if (isAdmin || isDrawLive) {
     links.push(['#/draw', isDrawLive ? '🔴 Жеребьёвка LIVE' : '🎲 Жеребьёвка']);
   }
+  if (isAdmin || S.st?.campsTabEnabled) {
+    links.push(['#/tournaments', 'Сборы и турниры']);
+  }
   links.push(
-    ['#/tournaments', 'Сборы и турниры'],
     ['#/leaders', 'Статистика'],
     ['#/predictions', 'Прогноз на тур'],
     ['#/tv', 'ТВ'],
@@ -9359,21 +9361,21 @@ async function pgClub(app) {
   ` : ''}
   <div class="tabs">
     <button data-t="matches" class="${CT === 'matches' ? 'on' : ''}">Матчи и тактика</button>
+    <button data-t="stadium" class="${CT === 'stadium' ? 'on' : ''}" style="${(c.stadiumMatchday?.motNeedActionCount || 0) > 0 && CT !== 'stadium' ? 'background:#fefce8;color:#854d0e;font-weight:700;border-color:#f59e0b' : ''}">Стадион${(c.stadiumMatchday?.motNeedActionCount || 0) > 0 ? ` (${c.stadiumMatchday.motNeedActionCount})` : ''}</button>
     <button data-t="logistics" class="${CT === 'logistics' ? 'on' : ''}" style="${(c.awayLogistics?.unplannedCount || 0) > 0 && CT !== 'logistics' ? 'background:#fffbeb;color:#92400e;font-weight:700' : ''}">✈️ Выезд ${(c.awayLogistics?.unplannedCount || 0) ? `(${c.awayLogistics.unplannedCount})` : ''}</button>
-    <button data-t="camps" class="${CT === 'camps' ? 'on' : ''}" style="${(c.campsSummary?.pendingInvitesCount || 0) > 0 && CT !== 'camps' ? 'background:#fef3c7;color:#92400e;font-weight:700;border-color:#f59e0b' : ''}">🏕 Сборы и турниры ${(c.campsSummary?.pendingInvitesCount || 0) ? `(${c.campsSummary.pendingInvitesCount})` : (c.campsSummary?.campsCount ? `(${c.campsSummary.campsCount})` : '')}</button>
-    <button data-t="friendly" class="${CT === 'friendly' ? 'on' : ''}">Товарищеские ${(c.friendly?.incoming?.length || 0) ? `(${c.friendly.incoming.length})` : ''}</button>
     <button data-t="squad" class="${CT === 'squad' ? 'on' : ''}">Состав и заявка (${c.squad.length}/${c.squadMax} · ${(c.roster || c.squad).length})</button>
-    ${famTeams.length ? `<button data-t="family" class="${CT === 'family' ? 'on' : ''}">🔄 Перевод</button>` : ''}
     <button data-t="staff" class="${CT === 'staff' ? 'on' : ''}" style="${(c.staffSlots || []).some(x => x.required && !x.member) ? 'background:#fee2e2;color:#991b1b;font-weight:700' : (c.coachRequests?.pending?.length ? 'background:#fef3c7;color:#92400e;font-weight:700' : '')}">🧑‍🏫 Штаб ${(c.staffSlots || []).filter(x => x.required && !x.member).length ? `(не хватает: ${(c.staffSlots || []).filter(x => x.required && !x.member).length})` : (c.coachRequests?.pending?.length ? '(⏳ замена в штабе)' : '')}</button>
-    <button data-t="staffmarket" class="${CT === 'staffmarket' ? 'on' : ''}" style="${(c.staffOffers?.incoming?.length) ? 'background:#dcfce7;color:#166534;font-weight:700' : ''}">🔄 Рынок тренеров ${((c.staffOffers?.incoming?.length || 0) + (c.staffOffers?.outgoing?.length || 0) + (c.coachWatchlist?.length || 0)) ? `(${((c.staffOffers?.incoming?.length || 0) + (c.staffOffers?.outgoing?.length || 0)) || ('✏️' + (c.coachWatchlist?.length || 0))})` : ''}</button>
     <button data-t="stats" class="${CT === 'stats' ? 'on' : ''}">📊 Статистика</button>
+    ${famTeams.length ? `<button data-t="family" class="${CT === 'family' ? 'on' : ''}">🔄 Перевод</button>` : ''}
     <button data-t="transfers" class="${CT === 'transfers' ? 'on' : ''}">Трансферы ${((c.incomingTransfers?.length || 0) + (c.outgoingTransfers?.length || 0)) ? `(${c.incomingTransfers.length + c.outgoingTransfers.length})` : ''}</button>
     <button data-t="foreign" class="${CT === 'foreign' ? 'on' : ''}" style="${c.foreignOffers?.length ? 'background:#dcfce7;color:#166534;font-weight:700' : ''}">🌍 Зарубежные предложения ${c.foreignOffers?.length ? `<span style="background:#dc2626;color:#fff;border-radius:10px;padding:2px 7px;font-size:11px;margin-left:4px">${c.foreignOffers.length}</span>` : ''}</button>
-    <button data-t="stadium" class="${CT === 'stadium' ? 'on' : ''}" style="${(c.stadiumMatchday?.motNeedActionCount || 0) > 0 && CT !== 'stadium' ? 'background:#fefce8;color:#854d0e;font-weight:700;border-color:#f59e0b' : ''}">Стадион${(c.stadiumMatchday?.motNeedActionCount || 0) > 0 ? ` (${c.stadiumMatchday.motNeedActionCount})` : ''}</button>
-    <button data-t="community" class="${CT === 'community' ? 'on' : ''}">🤝 Общество${(c.fanRating?.stats?.totalActions || 0) > 0 ? ` (${c.fanRating.stats.totalActions})` : ''}</button>
+    <button data-t="staffmarket" class="${CT === 'staffmarket' ? 'on' : ''}" style="${(c.staffOffers?.incoming?.length) ? 'background:#dcfce7;color:#166534;font-weight:700' : ''}">🔄 Рынок тренеров ${((c.staffOffers?.incoming?.length || 0) + (c.staffOffers?.outgoing?.length || 0) + (c.coachWatchlist?.length || 0)) ? `(${((c.staffOffers?.incoming?.length || 0) + (c.staffOffers?.outgoing?.length || 0)) || ('✏️' + (c.coachWatchlist?.length || 0))})` : ''}</button>
+    <button data-t="friendly" class="${CT === 'friendly' ? 'on' : ''}">Товарищеские ${(c.friendly?.incoming?.length || 0) ? `(${c.friendly.incoming.length})` : ''}</button>
+    <button data-t="camps" class="${CT === 'camps' ? 'on' : ''}" style="${(c.campsSummary?.pendingInvitesCount || 0) > 0 && CT !== 'camps' ? 'background:#fef3c7;color:#92400e;font-weight:700;border-color:#f59e0b' : ''}">🏕 Сборы и турниры ${(c.campsSummary?.pendingInvitesCount || 0) ? `(${c.campsSummary.pendingInvitesCount})` : (c.campsSummary?.campsCount ? `(${c.campsSummary.campsCount})` : '')}</button>
     <button data-t="sponsors" class="${CT === 'sponsors' ? 'on' : ''}">💰 Спонсоры</button>
     <button data-t="finances" class="${CT === 'finances' ? 'on' : ''}">🏦 VLF Банк</button>
     <button data-t="fines" class="${CT === 'fines' ? 'on' : ''}">⚖️ КДК и Фэйр-плэй${(c.finesSummary?.finesCount || 0) > 0 ? ` (${c.finesSummary.finesCount})` : ''}</button>
+    <button data-t="community" class="${CT === 'community' ? 'on' : ''}">🤝 Общество${(c.fanRating?.stats?.totalActions || 0) > 0 ? ` (${c.fanRating.stats.totalActions})` : ''}</button>
   </div>
   <div id="cb"></div>`;
 
@@ -21256,9 +21258,10 @@ async function pgAdmin(app) {
       teamLogo,
       teamName,
       toast,
+      campsTabEnabled: !!ov?.settings?.campsTabEnabled,
       getTeams: () => T,
       refreshAdmin: async () => {
-        try { S.st = await api('/state'); } catch {}
+        try { S.st = await api('/state'); drawChrome(); } catch {}
         return re();
       }
     });
@@ -23713,6 +23716,7 @@ ${(r.matchFormatInfo || r.subRules || r.varInfo || r.tieBreakerInfo) ? `<div cla
     </div>
     <div class="panel"><h3>Игра</h3><div class="row"><div style="flex:1;min-width:200px"><label>Максимум игроков в заявке</label><input id="sqm" type="number" min="1" max="28" value="${Math.min(28, s.squadMax || 28)}"><div class="muted small" style="margin-top:2px">Максимум по регламенту: 28 игроков</div></div><div style="flex:1;min-width:200px"><label>Запросов на матч</label><select id="chk"><option value="2" selected>2 (по таймам — 2 части)</option></select></div></div>
     <label style="margin-top:8px"><input type="checkbox" id="auto" ${s.auto ? 'checked' : ''} style="width:auto"> Автозапуск матчей по расписанию</label>
+    <label style="margin-top:6px"><input type="checkbox" id="s_camps_tab_enabled" ${s.campsTabEnabled ? 'checked' : ''} style="width:auto"> Показывать вкладку «Сборы и турниры» в верхнем меню (для всех; в разделе Клуб она доступна всегда)</label>
     <label style="margin-top:6px"><input type="checkbox" id="tdef" ${s.techDefeat ? 'checked' : ''} style="width:auto"> Авто-ТП 0:3 для клубов С ВЛАДЕЛЬЦЕМ (при неподанном составе, неполном штабе, отсутствии заявки или неоформленном выезде + штраф КДК; клубам без владельца ИИ сам подбирает состав и тактику без ТП)</label>
     ${(() => {
       const tdComps = (ov.comps && ov.comps.length ? ov.comps : (S.st?.comps || []).filter(c => c && c.id && c.id !== 'friendly_match' && c.type !== 'friendly' && c.type !== 'abroad' && c.type !== 'national' && c.type !== 'tournament').flatMap(c => c.id === 'cup' ? [
@@ -23977,7 +23981,7 @@ ${(r.matchFormatInfo || r.subRules || r.varInfo || r.tieBreakerInfo) ? `<div cla
       const flyeroLimitRaw = $('#s_flyero_limit')?.value;
       const flyeroTasksLimit = flyeroLimitRaw !== undefined && flyeroLimitRaw !== '' ? Number(flyeroLimitRaw) : undefined;
       const techDefeatComps = Array.from(ab.querySelectorAll('.tdef-comp:checked')).map(x => x.value);
-      const r = await act(() => api('/admin/settings', { keys, models, databaseUrl: $('#s_database_url')?.value || '', clearDatabaseUrl: !!(clearDbEl && clearDbEl.checked), workerUrl: $('#s_worker_url').value.trim(), workerSecret: $('#s_worker_secret').value, grounding: $('#gr').checked, secPerMin: $('#spm').value, breakSec: $('#brk').value, tgToken: $('#tgt').value, tgChat: $('#tgc').value, siteUrl: $('#url').value, flyeroEnabled: $('#s_flyero_enabled') ? $('#s_flyero_enabled').checked : undefined, flyeroIntervalHours, flyeroTasksLimit, requireFlyeroOutsideTg: $('#s_flyero_outside_tg') ? $('#s_flyero_outside_tg').checked : undefined, flyeroApiKey: $('#s_flyero_key')?.value?.trim() || '', clearFlyeroApiKey: !!(clearFlyeroEl && clearFlyeroEl.checked), mgramEnabled: $('#s_mgram_enabled') ? $('#s_mgram_enabled').checked : undefined, mgramApiKey: $('#s_mgram_key')?.value?.trim() || '', clearMgramApiKey: !!(clearMgramEl && clearMgramEl.checked), squadMax: $('#sqm').value, chunks: $('#chk').value, auto: $('#auto').checked, techDefeat: $('#tdef').checked, techDefeatComps, aiPromptNote: $('#s_ai_note')?.value ?? '', aiPromptNoteScope: $('#s_ai_note_scope')?.value || 'all', systemPrompt: $('#sys').value }), r => {
+      const r = await act(() => api('/admin/settings', { keys, models, databaseUrl: $('#s_database_url')?.value || '', clearDatabaseUrl: !!(clearDbEl && clearDbEl.checked), workerUrl: $('#s_worker_url').value.trim(), workerSecret: $('#s_worker_secret').value, grounding: $('#gr').checked, secPerMin: $('#spm').value, breakSec: $('#brk').value, tgToken: $('#tgt').value, tgChat: $('#tgc').value, siteUrl: $('#url').value, flyeroEnabled: $('#s_flyero_enabled') ? $('#s_flyero_enabled').checked : undefined, flyeroIntervalHours, flyeroTasksLimit, requireFlyeroOutsideTg: $('#s_flyero_outside_tg') ? $('#s_flyero_outside_tg').checked : undefined, flyeroApiKey: $('#s_flyero_key')?.value?.trim() || '', clearFlyeroApiKey: !!(clearFlyeroEl && clearFlyeroEl.checked), mgramEnabled: $('#s_mgram_enabled') ? $('#s_mgram_enabled').checked : undefined, mgramApiKey: $('#s_mgram_key')?.value?.trim() || '', clearMgramApiKey: !!(clearMgramEl && clearMgramEl.checked), squadMax: $('#sqm').value, chunks: $('#chk').value, auto: $('#auto').checked, campsTabEnabled: $('#s_camps_tab_enabled') ? $('#s_camps_tab_enabled').checked : undefined, techDefeat: $('#tdef').checked, techDefeatComps, aiPromptNote: $('#s_ai_note')?.value ?? '', aiPromptNoteScope: $('#s_ai_note_scope')?.value || 'all', systemPrompt: $('#sys').value }), r => {
         if (r?.databaseUrlChanged) {
           if (r.pgActive) return 'Настройки сохранены · PostgreSQL подключён!';
           if (r.pgError) return 'Настройки сохранены · PostgreSQL недоступен: ' + r.pgError;
@@ -23988,6 +23992,7 @@ ${(r.matchFormatInfo || r.subRules || r.varInfo || r.tieBreakerInfo) ? `<div cla
       if (r && r.databaseUrlChanged && !r.pgActive && r.pgError) {
         toast('Ошибка PostgreSQL: ' + r.pgError, true);
       }
+      if (r) { try { S.st = await api('/state'); drawChrome(); } catch {} }
       re();
     };
   }

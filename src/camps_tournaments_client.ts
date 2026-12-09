@@ -22,7 +22,7 @@ declare global {
       ) => Promise<void>;
       renderAdminTournamentsTab: (
         ab: HTMLElement,
-        helpers: CampsClientHelpers & { refreshAdmin: () => void }
+        helpers: CampsClientHelpers & { refreshAdmin: () => void; campsTabEnabled?: boolean }
       ) => Promise<void>;
       renderPublicTournamentsPage: (
         app: HTMLElement,
@@ -1385,9 +1385,10 @@ async function renderClubCampsTab(
 
 async function renderAdminTournamentsTab(
   ab: HTMLElement,
-  helpers: CampsClientHelpers & { refreshAdmin: () => void }
+  helpers: CampsClientHelpers & { refreshAdmin: () => void; campsTabEnabled?: boolean }
 ) {
   ensureCampsStyles();
+  const campsTabEnabled = !!helpers.campsTabEnabled;
   ab.innerHTML = `<div class="panel">Загружаем турниры и сборы команд...</div>`;
   const [tData, campsData] = await Promise.all([
     helpers.api("/tournaments").catch(() => ({ tournaments: [] })),
@@ -1414,6 +1415,23 @@ async function renderAdminTournamentsTab(
 
   ab.innerHTML = `
     <div class="cmp-wrap">
+      <div class="panel" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-left:4px solid ${campsTabEnabled ? '#16a34a' : '#94a3b8'}">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <h3 style="margin:0">Вкладка «Сборы и турниры» в общем верхнем меню</h3>
+            <span class="tag" style="background:${campsTabEnabled ? '#dcfce7' : '#f1f5f9'};color:${campsTabEnabled ? '#166534' : '#475569'};border-color:${campsTabEnabled ? '#86efac' : '#cbd5e1'};font-weight:700">
+              ${campsTabEnabled ? '🟢 Включена (видна всем сверху)' : '🔒 Выключена (скрыта сверху)'}
+            </span>
+          </div>
+          <p class="muted small" style="margin:4px 0 0">
+            Управляет показом вкладки «Сборы и турниры» в верхнем меню для всех пользователей. Внутри раздела <b>Клуб</b> вкладка «🏕 Сборы и турниры» доступна всегда.
+          </p>
+        </div>
+        <button type="button" class="btn ${campsTabEnabled ? 'alt' : ''}" id="btn_toggle_camps_tab">
+          ${campsTabEnabled ? '🔒 Скрыть сверху' : '🟢 Показать сверху'}
+        </button>
+      </div>
+
       <div class="panel">
         <h3>Создать свой клуб (для турниров)</h3>
         <p class="muted small">Вы можете создать собственный клуб (например, зарубежный или медийный), и он сразу появится в списке участников ниже.</p>
@@ -1801,6 +1819,15 @@ async function renderAdminTournamentsTab(
     (ab.querySelector("#tn_date") as HTMLInputElement).value = v === "summer" ? "2027-06-25" : "2027-01-22";
     (ab.querySelector("#tn_end_date") as HTMLInputElement).value = v === "summer" ? "2027-07-08" : "2027-02-05";
   };
+
+  ab.querySelector("#btn_toggle_camps_tab")?.addEventListener("click", async () => {
+    const nextVal = !campsTabEnabled;
+    const r = await helpers.act(
+      () => helpers.api("/admin/settings", { campsTabEnabled: nextVal }),
+      nextVal ? "Вкладка «Сборы и турниры» включена в верхнем меню" : "Вкладка «Сборы и турниры» скрыта из верхнего меню"
+    );
+    if (r) helpers.refreshAdmin();
+  });
 
   ab.querySelector("#cc_add")?.addEventListener("click", async () => {
     const r = await helpers.act(
